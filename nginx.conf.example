@@ -1,5 +1,7 @@
 # 复制为 nginx.conf 后替换域名。前后台同域：/ 前台、/admin/ 后台，共享 localStorage 登录态
 # 第二个 server 仅作 admin.example.com 旧入口兼容（架构 ADR-02 修订）
+# 媒体缓存：公网下行约 2Mbps，缓存命中后直接由本机磁盘回吐，避免重复回源 MinIO
+proxy_cache_path /var/cache/nginx/media levels=1:2 keys_zone=media_cache:10m max_size=1g inactive=30d use_temp_path=off;
 server {
     listen 80;
     server_name blog.example.com;
@@ -24,7 +26,12 @@ server {
         proxy_pass http://minio:9000/;
         proxy_set_header Host $host;
         client_max_body_size 8m;
+        proxy_cache media_cache;
+        proxy_cache_key $uri;
+        proxy_cache_valid 200 206 30d;
+        proxy_cache_lock on;
         expires 30d;
+        add_header X-Cache-Status $upstream_cache_status always;
     }
     # 后台是独立 HTML 应用：root 用父目录，/admin/xxx -> /usr/share/nginx/admin/xxx
     location ^~ /admin/ {
@@ -54,7 +61,12 @@ server {
         proxy_pass http://minio:9000/;
         proxy_set_header Host $host;
         client_max_body_size 8m;
+        proxy_cache media_cache;
+        proxy_cache_key $uri;
+        proxy_cache_valid 200 206 30d;
+        proxy_cache_lock on;
         expires 30d;
+        add_header X-Cache-Status $upstream_cache_status always;
     }
     location ^~ /admin/ {
         root /usr/share/nginx;

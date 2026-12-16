@@ -36,6 +36,8 @@ public class UploadService {
       Map.entry("mov", "video/quicktime"), Map.entry("webm", "video/webm"),
       Map.entry("ogv", "video/ogg"), Map.entry("ogg", "video/ogg"));
   private static final Set<String> VIDEO_EXT = Set.of("mp4", "m4v", "mov", "webm", "ogv", "ogg");
+  /** bucket 存在性与公开读策略只需初始化一次，避免每次上传多两次 MinIO 往返 */
+  private volatile boolean bucketReady = false;
 
   public UploadVO store(MultipartFile file) {
     if (file.isEmpty() || file.getSize() > MAX) {
@@ -91,13 +93,18 @@ public class UploadService {
   }
 
   private void ensureBucket() throws Exception {
-    if (!minio.bucketExists(BucketExistsArgs.builder().bucket(bucket).build())) {
-      minio.makeBucket(MakeBucketArgs.builder().bucket(bucket).build());
+    if (bucketReady) return;
+    synchronized (this) {
+      if (bucketReady) return;
+      if (!minio.bucketExists(BucketExistsArgs.builder().bucket(bucket).build())) {
+        minio.makeBucket(MakeBucketArgs.builder().bucket(bucket).build());
+      }
+      // 公开读 / 私有写：写只经后端，nginx 反代 /media/，9000 不暴露公网
+      String policy = "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\","
+          + "\"Principal\":{\"AWS\":[\"*\"]},\"Action\":[\"s3:GetObject\"],"
+          + "\"Resource\":[\"arn:aws:s3:::" + bucket + "/*\"]}]}";
+      minio.setBucketPolicy(SetBucketPolicyArgs.builder().bucket(bucket).config(policy).build());
+      bucketReady = true;
     }
-    // 公开读 / 私有写：写只经后端，nginx 反代 /media/，9000 不暴露公网
-    String policy = "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\","
-        + "\"Principal\":{\"AWS\":[\"*\"]},\"Action\":[\"s3:GetObject\"],"
-        + "\"Resource\":[\"arn:aws:s3:::" + bucket + "/*\"]}]}";
-    minio.setBucketPolicy(SetBucketPolicyArgs.builder().bucket(bucket).config(policy).build());
   }
 }
