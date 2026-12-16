@@ -14,6 +14,9 @@ public interface ArticleMapper extends BaseMapper<Article> {
   @Select("SELECT tag_id FROM article_tags WHERE article_id = #{articleId}")
   List<Long> selectTagIds(@Param("articleId") Long articleId);
 
+  @Select("SELECT article_id FROM article_tags WHERE tag_id = #{tagId}")
+  List<Long> selectArticleIdsByTag(@Param("tagId") Long tagId);
+
   @Insert("<script>" +
       "INSERT INTO article_tags(article_id, tag_id) VALUES " +
       "<foreach collection='tagIds' item='t' separator=','>(#{articleId}, #{t})</foreach>" +
