@@ -1,32 +1,65 @@
-# 复制为 nginx.conf 后把 example.com 换成实际域名；双 server_name 分发（架构 ADR-02）
+# 复制为 nginx.conf 后替换域名。前后台同域：/ 前台、/admin/ 后台，共享 localStorage 登录态
+# 第二个 server 仅作 admin.example.com 旧入口兼容（架构 ADR-02 修订）
 server {
     listen 80;
     server_name blog.example.com;
     root /usr/share/nginx/site;
     index index.html;
-    location / { try_files $uri $uri/ /index.html; }
+
+    # nginx 层拦截超大请求体时也返回统一 Result<T> JSON，避免前端 res.json() 抛解析错误
+    error_page 413 = @json413;
+    location @json413 {
+        default_type application/json;
+        return 413 '{"code":41300,"message":"图片不得超过 5MB","data":null}';
+    }
+
+    # 略大于后端 UploadService 的 5MB 上限，让业务超限由后端返回统一 41300
     location /api/ {
         proxy_pass http://blog-api:8080;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        client_max_body_size 6m;
+        client_max_body_size 8m;
     }
     location /media/ {
         proxy_pass http://minio:9000/;
         proxy_set_header Host $host;
+        client_max_body_size 8m;
         expires 30d;
     }
+    # 后台是独立 HTML 应用：root 用父目录，/admin/xxx -> /usr/share/nginx/admin/xxx
+    location ^~ /admin/ {
+        root /usr/share/nginx;
+        index index.html;
+        try_files $uri $uri/ /admin/index.html;
+    }
+    location = /admin { return 301 /admin/; }
+    location / { try_files $uri $uri/ /index.html; }
 }
 
 server {
     listen 80;
     server_name admin.example.com;
-    root /usr/share/nginx/admin;
-    index index.html;
-    location / { try_files $uri $uri/ /index.html; }
+
+    error_page 413 = @json413;
+    location @json413 {
+        default_type application/json;
+        return 413 '{"code":41300,"message":"图片不得超过 5MB","data":null}';
+    }
     location /api/ {
         proxy_pass http://blog-api:8080;
         proxy_set_header Host $host;
-        client_max_body_size 6m;
+        client_max_body_size 8m;
     }
+    location /media/ {
+        proxy_pass http://minio:9000/;
+        proxy_set_header Host $host;
+        client_max_body_size 8m;
+        expires 30d;
+    }
+    location ^~ /admin/ {
+        root /usr/share/nginx;
+        index index.html;
+        try_files $uri $uri/ /admin/index.html;
+    }
+    location / { return 301 /admin/articles; }
 }
