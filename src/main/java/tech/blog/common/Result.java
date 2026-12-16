@@ -4,6 +4,6 @@ package tech.blog.common;
 public record Result<T>(int code, String message, T data, String traceId) {
   public static <T> Result<T> ok(T data) { return new Result<>(0, "ok", data, null); }
   public static <T> Result<T> fail(ErrorCode e, String message) {
-    return new Result<>(e.code, message, null, null);
+    return new Result<>(e.getCode(), message, null, null);
   }
 }
