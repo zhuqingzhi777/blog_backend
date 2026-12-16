@@ -144,6 +144,10 @@ public class ArticleService {
     ArticleStatus from = ArticleStatus.valueOf(a.getStatus());
     stateMachine.check(event, from);
     ArticleStatus to = stateMachine.target(event);
+    // 封面必填：发布前必须上传（草稿/撤回阶段允许空，避免写作被卡在第一步）
+    if (to == ArticleStatus.PUBLISHED && (a.getCoverKey() == null || a.getCoverKey().isBlank())) {
+      throw new BizException(ErrorCode.COVER_REQUIRED, "发布前必须上传封面图");
+    }
     a.setStatus(to.name());
     if (to == ArticleStatus.PUBLISHED) a.setPublishedAt(LocalDateTime.now());
     if (to == ArticleStatus.WITHDRAWN) a.setWithdrawnAt(LocalDateTime.now());

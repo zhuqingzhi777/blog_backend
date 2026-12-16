@@ -6,6 +6,9 @@ import tech.blog.common.Result;
 import tech.blog.domain.dto.*;
 import tech.blog.service.ArticleService;
 import tech.blog.service.CategoryService;
+import tech.blog.service.TagService;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api")
@@ -13,10 +16,16 @@ import tech.blog.service.CategoryService;
 public class PublicController {
   private final CategoryService categoryService;
   private final ArticleService articleService;
+  private final TagService tagService;
 
   @GetMapping("/categories")
-  public Result<java.util.List<CategoryVO>> categories() {
+  public Result<List<CategoryVO>> categories() {
     return Result.ok(categoryService.listPublic());
+  }
+
+  @GetMapping("/tags")
+  public Result<List<TagVO>> tags() {
+    return Result.ok(tagService.listPublic());
   }
 
   @GetMapping("/articles")
