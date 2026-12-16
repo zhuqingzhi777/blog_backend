@@ -1,4 +1,4 @@
 package tech.blog.domain.dto;
 
-/** slug 是主题身份（决定作用域类名），创建后不可修改 */
-public record ThemeUpdateReq(String name, String description, Boolean enabled) {}
+/** 风格市场不提供后台编辑：slug 是主题身份，名称/简介/CSS 在创建时随 zip 一次性确定；此处仅用于启停 */
+public record ThemeUpdateReq(Boolean enabled) {}

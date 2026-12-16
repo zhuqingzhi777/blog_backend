@@ -224,8 +224,16 @@ public class ArticleService {
   private ArticleDetailVO toDetail(Article a) {
     return new ArticleDetailVO(a.getId(), a.getTitle(), a.getSlug(), a.getSummary(),
         a.getCoverKey(), toCategoryVO(a.getCategoryId()), toTagVOs(a.getId()),
-        a.getContentMd(), a.getStatus(), a.getVersion(), a.getThemeSlug(),
+        a.getContentMd(), a.getStatus(), a.getVersion(), enabledThemeSlug(a.getThemeSlug()),
         a.getPublishedAt(), a.getUpdatedAt());
+  }
+
+  /** 主题被停用/删除后，公开详情不再返回该 slug，前端直接按站点默认风格渲染 */
+  private String enabledThemeSlug(String slug) {
+    if (slug == null || slug.isBlank()) return null;
+    Theme t = themeMapper.selectOne(new LambdaQueryWrapper<Theme>()
+        .eq(Theme::getSlug, slug).last("limit 1"));
+    return (t != null && t.getEnabled() != null && t.getEnabled() == 1) ? slug : null;
   }
 
   private CategoryVO toCategoryVO(Long id) {

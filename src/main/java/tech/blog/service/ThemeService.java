@@ -127,18 +127,14 @@ public class ThemeService {
     return toVO(t);
   }
 
+  /** 仅启停：风格市场不提供后台编辑（名称/简介/CSS 随 zip 一次性确定）。停用时清除文章缓存，公开详情随即回退默认 */
   @Transactional
   public ThemeVO update(Long id, ThemeUpdateReq req) {
     Theme t = require(id);
-    if (req.name() != null && !req.name().isBlank()) {
-      if (req.name().length() > 64) throw new BizException(ErrorCode.BAD_REQUEST, "名称过长");
-      if (t.getBuiltin() != null && t.getBuiltin() == 1 && !req.name().equals(t.getName())) {
-        throw new BizException(ErrorCode.BAD_REQUEST, "内置风格名称不可修改");
-      }
-      t.setName(req.name().trim());
+    if (req == null || req.enabled() == null) {
+      throw new BizException(ErrorCode.BAD_REQUEST, "仅支持启停操作");
     }
-    if (req.description() != null) t.setDescription(req.description().trim());
-    if (req.enabled() != null) t.setEnabled(req.enabled() ? 1 : 0);
+    t.setEnabled(req.enabled() ? 1 : 0);
     themeMapper.updateById(t);
     evictArticleCaches();
     return toVO(t);
