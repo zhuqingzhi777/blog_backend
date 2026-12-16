@@ -11,6 +11,7 @@ public record ArticleSaveReq(
     @Size(max = 500) String summary,
     @NotBlank String contentMd,
     String coverKey,
+    String themeSlug,
     @NotNull Long categoryId,
     List<Long> tagIds,
     Integer version

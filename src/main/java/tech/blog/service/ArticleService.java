@@ -14,10 +14,12 @@ import tech.blog.domain.dto.*;
 import tech.blog.domain.entity.Article;
 import tech.blog.domain.entity.Category;
 import tech.blog.domain.entity.Tag;
+import tech.blog.domain.entity.Theme;
 import tech.blog.domain.enums.ArticleStatus;
 import tech.blog.mapper.ArticleMapper;
 import tech.blog.mapper.CategoryMapper;
 import tech.blog.mapper.TagMapper;
+import tech.blog.mapper.ThemeMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -30,6 +32,7 @@ public class ArticleService {
   private final ArticleMapper articleMapper;
   private final CategoryMapper categoryMapper;
   private final TagMapper tagMapper;
+  private final ThemeMapper themeMapper;
   private final ArticleStateMachine stateMachine;
   private final CacheService cache;
 
@@ -162,6 +165,15 @@ public class ArticleService {
     a.setSummary(req.summary() == null ? "" : req.summary());
     a.setContentMd(req.contentMd());
     a.setCoverKey(req.coverKey());
+    String ts = req.themeSlug() == null ? null : req.themeSlug().trim();
+    if (ts != null && !ts.isEmpty()) {
+      Theme t = themeMapper.selectOne(new LambdaQueryWrapper<Theme>()
+          .eq(Theme::getSlug, ts).last("limit 1"));
+      if (t == null || t.getEnabled() == null || t.getEnabled() != 1) {
+        throw new BizException(ErrorCode.BAD_REQUEST, "所选风格不存在或已停用");
+      }
+    }
+    a.setThemeSlug(ts == null || ts.isEmpty() ? null : ts);
     a.setCategoryId(req.categoryId());
   }
 
@@ -212,7 +224,8 @@ public class ArticleService {
   private ArticleDetailVO toDetail(Article a) {
     return new ArticleDetailVO(a.getId(), a.getTitle(), a.getSlug(), a.getSummary(),
         a.getCoverKey(), toCategoryVO(a.getCategoryId()), toTagVOs(a.getId()),
-        a.getContentMd(), a.getStatus(), a.getVersion(), a.getPublishedAt(), a.getUpdatedAt());
+        a.getContentMd(), a.getStatus(), a.getVersion(), a.getThemeSlug(),
+        a.getPublishedAt(), a.getUpdatedAt());
   }
 
   private CategoryVO toCategoryVO(Long id) {

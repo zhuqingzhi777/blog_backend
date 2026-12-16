@@ -10,15 +10,15 @@ server {
     error_page 413 = @json413;
     location @json413 {
         default_type application/json;
-        return 413 '{"code":41300,"message":"图片不得超过 5MB","data":null}';
+        return 413 '{"code":41300,"message":"上传内容过大","data":null}';
     }
 
-    # 略大于后端 UploadService 的 5MB 上限，让业务超限由后端返回统一 41300
+    # 大于主题包 20MB / Spring 24MB 上限，让业务超限由后端返回统一 JSON（图片 41300 / 主题 41301）
     location /api/ {
         proxy_pass http://blog-api:8080;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
-        client_max_body_size 8m;
+        client_max_body_size 26m;
     }
     location /media/ {
         proxy_pass http://minio:9000/;
@@ -43,12 +43,12 @@ server {
     error_page 413 = @json413;
     location @json413 {
         default_type application/json;
-        return 413 '{"code":41300,"message":"图片不得超过 5MB","data":null}';
+        return 413 '{"code":41300,"message":"上传内容过大","data":null}';
     }
     location /api/ {
         proxy_pass http://blog-api:8080;
         proxy_set_header Host $host;
-        client_max_body_size 8m;
+        client_max_body_size 26m;
     }
     location /media/ {
         proxy_pass http://minio:9000/;

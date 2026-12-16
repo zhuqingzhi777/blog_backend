@@ -32,12 +32,9 @@ public class CategoryService {
 
   @Transactional
   public CategoryVO create(CategorySaveReq req) {
-    if (categoryMapper.selectCount(new LambdaQueryWrapper<Category>()
-        .eq(Category::getSlug, req.slug())) > 0) {
-      throw new BizException(ErrorCode.BAD_REQUEST, "slug 已存在");
-    }
+    checkConflict(req.name(), req.slug(), null);
     Category c = new Category();
-    c.setName(req.name()); c.setSlug(req.slug()); c.setSort(req.sort() == null ? 0 : req.sort());
+    c.setName(req.name().trim()); c.setSlug(req.slug().trim()); c.setSort(req.sort() == null ? 0 : req.sort());
     categoryMapper.insert(c);
     cache.evictByPrefix("list:");
     return new CategoryVO(c.getId(), c.getName(), c.getSlug(), c.getSort(), 0L);
@@ -47,7 +44,8 @@ public class CategoryService {
   public CategoryVO update(Long id, CategorySaveReq req) {
     Category c = categoryMapper.selectById(id);
     if (c == null) throw new BizException(ErrorCode.NOT_FOUND, "分类不存在");
-    c.setName(req.name()); c.setSlug(req.slug());
+    checkConflict(req.name(), req.slug(), id);
+    c.setName(req.name().trim()); c.setSlug(req.slug().trim());
     if (req.sort() != null) c.setSort(req.sort());
     categoryMapper.updateById(c);
     cache.evictByPrefix("list:");
@@ -63,5 +61,20 @@ public class CategoryService {
     }
     categoryMapper.deleteById(id);
     cache.evictByPrefix("list:");
+    cache.evictByPrefix("article:");
+  }
+
+  /** DB 有 name/slug 唯一约束，这里前置给出可读的 40001，避免落到 50000 */
+  private void checkConflict(String name, String slug, Long selfId) {
+    Category byName = categoryMapper.selectOne(new LambdaQueryWrapper<Category>()
+        .eq(Category::getName, name.trim()).last("limit 1"));
+    if (byName != null && !byName.getId().equals(selfId)) {
+      throw new BizException(ErrorCode.BAD_REQUEST, "分类名已存在");
+    }
+    Category bySlug = categoryMapper.selectOne(new LambdaQueryWrapper<Category>()
+        .eq(Category::getSlug, slug.trim()).last("limit 1"));
+    if (bySlug != null && !bySlug.getId().equals(selfId)) {
+      throw new BizException(ErrorCode.BAD_REQUEST, "分类 slug 已存在");
+    }
   }
 }

@@ -20,6 +20,7 @@ public class Article {
   private String summary;
   private String contentMd;
   private String coverKey;
+  private String themeSlug;
   private Long categoryId;
   private Long authorId;
   private String status;

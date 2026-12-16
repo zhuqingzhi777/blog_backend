@@ -1,0 +1,80 @@
+/* 栈记内置主题：掘金风格（Typora 主题语法子集）
+   由 ThemeInitializer 读取后经 ThemeCssProcessor 作用域化为 .sn-theme-juejin，
+   不引入外部字体/图片，保证离线可用。色值参照掘金阅读页的工程估计，非取色实测。 */
+:root {
+  --jj-blue: #1e80ff;
+  --jj-text: #252933;
+  --jj-sub: #515767;
+  --jj-faint: #8a919f;
+  --jj-border: #e5e6eb;
+  --jj-bg: #ffffff;
+  --jj-code-bg: #f7f8fa;
+  --jj-inline-code: #f04b6c;
+}
+
+#write {
+  color: var(--jj-text);
+  background: var(--jj-bg);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 16px;
+  line-height: 1.85;
+  letter-spacing: .02em;
+}
+
+#write h1, #write h2, #write h3, #write h4 {
+  color: var(--jj-text);
+  font-weight: 700;
+  line-height: 1.4;
+  margin-top: 1.6em;
+  margin-bottom: .6em;
+}
+#write h1 { font-size: 30px; padding-bottom: 12px; border-bottom: 2px solid var(--jj-blue); }
+#write h2 { font-size: 24px; padding-left: 12px; border-left: 4px solid var(--jj-blue); }
+#write h3 { font-size: 20px; }
+#write h4 { font-size: 17px; }
+
+#write p { margin: 0 0 1.1em; }
+#write strong { color: var(--jj-blue); font-weight: 700; }
+#write em { color: var(--jj-sub); }
+#write a { color: var(--jj-blue); text-decoration: none; border-bottom: 1px solid rgba(30,128,255,.4); }
+#write a:hover { border-bottom-color: var(--jj-blue); }
+
+#write ul, #write ol { padding-left: 26px; margin: 0 0 1.1em; }
+#write li { margin: .35em 0; }
+#write li::marker { color: var(--jj-blue); }
+
+#write blockquote {
+  margin: 0 0 1.2em; padding: 12px 18px;
+  border-left: 4px solid var(--jj-blue);
+  background: rgba(30,128,255,.06);
+  color: var(--jj-sub);
+}
+
+#write code {
+  font-family: "JetBrains Mono", Consolas, ui-monospace, monospace;
+  font-size: .88em;
+  color: var(--jj-inline-code);
+  background: var(--jj-code-bg);
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+#write pre {
+  margin: 0 0 1.4em; padding: 18px 20px;
+  background: #282c34; border-radius: 4px; overflow-x: auto;
+  line-height: 1.7;
+}
+#write pre code { color: #abb2bf; background: none; padding: 0; border-radius: 0; }
+
+#write table { border-collapse: collapse; width: 100%; margin: 0 0 1.4em; font-size: .94em; }
+#write th, #write td { border: 1px solid var(--jj-border); padding: 9px 14px; text-align: left; }
+#write th { background: var(--jj-code-bg); font-weight: 700; color: var(--jj-text); }
+#write tr:nth-child(even) td { background: #fafbfc; }
+
+#write img { max-width: 100%; border-radius: 4px; margin: 0 0 1.2em; }
+#write hr { border: none; border-top: 1px solid var(--jj-border); margin: 2em 0; }
+
+#write .hljs-keyword, #write .hljs-selector-tag { color: #c678dd; }
+#write .hljs-string, #write .hljs-attr { color: #98c379; }
+#write .hljs-number, #write .hljs-literal { color: #d19a66; }
+#write .hljs-comment { color: #7f848e; font-style: italic; }
+#write .hljs-title, #write .hljs-function { color: #61afef; }
