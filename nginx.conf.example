@@ -1,0 +1,32 @@
+# 复制为 nginx.conf 后把 example.com 换成实际域名；双 server_name 分发（架构 ADR-02）
+server {
+    listen 80;
+    server_name blog.example.com;
+    root /usr/share/nginx/site;
+    index index.html;
+    location / { try_files $uri $uri/ /index.html; }
+    location /api/ {
+        proxy_pass http://blog-api:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        client_max_body_size 6m;
+    }
+    location /media/ {
+        proxy_pass http://minio:9000/;
+        proxy_set_header Host $host;
+        expires 30d;
+    }
+}
+
+server {
+    listen 80;
+    server_name admin.example.com;
+    root /usr/share/nginx/admin;
+    index index.html;
+    location / { try_files $uri $uri/ /index.html; }
+    location /api/ {
+        proxy_pass http://blog-api:8080;
+        proxy_set_header Host $host;
+        client_max_body_size 6m;
+    }
+}
