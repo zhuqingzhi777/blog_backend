@@ -1,9 +1,11 @@
 package tech.blog.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.config.Customizer;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -11,12 +13,15 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import tech.blog.common.ErrorCode;
+import tech.blog.common.Result;
 import tech.blog.security.JwtAuthFilter;
 
 @Configuration
+@RequiredArgsConstructor
 public class SecurityConfig {
   private final JwtAuthFilter jwtAuthFilter;
-  public SecurityConfig(JwtAuthFilter jwtAuthFilter) { this.jwtAuthFilter = jwtAuthFilter; }
+  private final ObjectMapper mapper;
 
   @Bean
   SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
@@ -28,9 +33,18 @@ public class SecurityConfig {
             .requestMatchers("/api/admin/**").authenticated()
             .requestMatchers(HttpMethod.GET, "/api/**").permitAll()
             .anyRequest().denyAll())
-        .exceptionHandling(e -> e.authenticationEntryPoint((req, res, ex) -> res.setStatus(401)))
+        .exceptionHandling(e -> e
+            .authenticationEntryPoint((req, res, ex) -> write(res, ErrorCode.UNAUTHORIZED))
+            .accessDeniedHandler((req, res, ex) -> write(res, ErrorCode.FORBIDDEN)))
         .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
         .build();
+  }
+
+  private void write(jakarta.servlet.http.HttpServletResponse res, ErrorCode code) throws java.io.IOException {
+    res.setStatus(code.getHttp());
+    res.setContentType(MediaType.APPLICATION_JSON_VALUE);
+    res.setCharacterEncoding("UTF-8");
+    res.getWriter().write(mapper.writeValueAsString(Result.fail(code, code.name())));
   }
 
   @Bean
