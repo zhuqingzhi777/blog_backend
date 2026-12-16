@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: blog-api
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:prod}
+  datasource:
+    url: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:stacknote}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: ${MYSQL_USER:stacknote}
+    password: ${MYSQL_PASSWORD}
+  data:
+    redis:
+      host: redis
+      port: 6379
+      password: ${REDIS_PASSWORD:}
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jackson:
+    time-zone: Asia/Shanghai
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+blog:
+  jwt:
+    secret: ${BLOG_JWT_SECRET}
+    ttl-seconds: 604800
+  minio:
+    endpoint: http://minio:9000
+    access-key: ${MINIO_ROOT_USER}
+    secret-key: ${MINIO_ROOT_PASSWORD}
+    bucket: blog-media
+server:
+  port: 8080
+  tomcat:
+    threads:
+      max: 60
