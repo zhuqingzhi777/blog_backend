@@ -1,0 +1,31 @@
+package tech.blog.mapper;
+
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import org.apache.ibatis.annotations.Delete;
+import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+import tech.blog.domain.entity.Article;
+
+import java.util.List;
+
+public interface ArticleMapper extends BaseMapper<Article> {
+
+  @Select("SELECT tag_id FROM article_tags WHERE article_id = #{articleId}")
+  List<Long> selectTagIds(@Param("articleId") Long articleId);
+
+  @Insert("<script>" +
+      "INSERT INTO article_tags(article_id, tag_id) VALUES " +
+      "<foreach collection='tagIds' item='t' separator=','>(#{articleId}, #{t})</foreach>" +
+      "</script>")
+  int insertTags(@Param("articleId") Long articleId, @Param("tagIds") List<Long> tagIds);
+
+  @Delete("DELETE FROM article_tags WHERE article_id = #{articleId}")
+  int deleteTags(@Param("articleId") Long articleId);
+
+  @Select("SELECT COUNT(*) FROM articles WHERE category_id = #{categoryId} AND status <> 'DELETED'")
+  long countByCategory(@Param("categoryId") Long categoryId);
+
+  @Select("SELECT COUNT(*) FROM articles WHERE status = 'PUBLISHED' AND category_id = #{categoryId}")
+  long countPublishedByCategory(@Param("categoryId") Long categoryId);
+}
