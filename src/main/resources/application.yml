@@ -17,12 +17,12 @@ spring:
     locations: classpath:db/migration
   jackson:
     time-zone: Asia/Shanghai
-  # 图片业务层仍限 5MB（UploadService）；主题 zip 可达 20MB，故容器层放宽，
-  # 超限由 MaxUploadSizeExceededException 映射为 41301，nginx /api/ 侧再放宽一层
+  # 媒体业务层限 100MB（UploadService），主题 zip 20MB；容器层放宽一层，
+  # 超限由 MaxUploadSizeExceededException 映射为 41300，nginx /api/ 侧再放宽一层
   servlet:
     multipart:
-      max-file-size: 20MB
-      max-request-size: 24MB
+      max-file-size: 110MB
+      max-request-size: 120MB
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true

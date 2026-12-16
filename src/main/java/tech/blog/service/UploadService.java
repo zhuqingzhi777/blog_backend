@@ -27,19 +27,23 @@ public class UploadService {
   @Value("${blog.minio.bucket:blog-media}") private String bucket;
   @Value("${blog.media.base:/media}") private String mediaBase;
 
-  private static final long MAX = 5L * 1024 * 1024;
-  private static final Map<String, String> ALLOWED = Map.of(
-      "jpg", "image/jpeg", "jpeg", "image/jpeg", "png", "image/png",
-      "webp", "image/webp", "gif", "image/gif");
-  private static final Set<String> ALLOWED_EXT = Set.of("jpg", "jpeg", "png", "webp", "gif");
+  private static final long MAX = 100L * 1024 * 1024;
+  /** 图片与视频统一走 store()，视频另存 videos/ 前缀，避免与图片混在一起 */
+  private static final Map<String, String> ALLOWED = Map.ofEntries(
+      Map.entry("jpg", "image/jpeg"), Map.entry("jpeg", "image/jpeg"),
+      Map.entry("png", "image/png"), Map.entry("webp", "image/webp"), Map.entry("gif", "image/gif"),
+      Map.entry("mp4", "video/mp4"), Map.entry("m4v", "video/mp4"),
+      Map.entry("mov", "video/quicktime"), Map.entry("webm", "video/webm"),
+      Map.entry("ogv", "video/ogg"), Map.entry("ogg", "video/ogg"));
+  private static final Set<String> VIDEO_EXT = Set.of("mp4", "m4v", "mov", "webm", "ogv", "ogg");
 
   public UploadVO store(MultipartFile file) {
     if (file.isEmpty() || file.getSize() > MAX) {
-      throw new BizException(ErrorCode.PAYLOAD_TOO_LARGE, "图片不得超过 5MB");
+      throw new BizException(ErrorCode.PAYLOAD_TOO_LARGE, "文件不得超过 100MB");
     }
     String original = file.getOriginalFilename() == null ? "" : file.getOriginalFilename();
     String ext = original.contains(".") ? original.substring(original.lastIndexOf('.') + 1).toLowerCase() : "";
-    if (!ALLOWED_EXT.contains(ext)) throw new BizException(ErrorCode.BAD_REQUEST, "不支持的图片类型");
+    if (!ALLOWED.containsKey(ext)) throw new BizException(ErrorCode.BAD_REQUEST, "不支持的图片或视频类型");
 
     String contentType = ALLOWED.get(ext);
     try (InputStream probe = file.getInputStream()) {
@@ -51,7 +55,8 @@ public class UploadService {
     }
 
     LocalDate now = LocalDate.now();
-    String key = String.format("images/%d/%02d/%s.%s", now.getYear(), now.getMonthValue(),
+    String folder = VIDEO_EXT.contains(ext) ? "videos" : "images";
+    String key = String.format("%s/%d/%02d/%s.%s", folder, now.getYear(), now.getMonthValue(),
         UUID.randomUUID().toString().replace("-", ""), ext);
 
     try {
@@ -67,16 +72,20 @@ public class UploadService {
     return new UploadVO(mediaBase + "/" + bucket + "/" + key, key);
   }
 
-  /** 服务端二次校验魔数，不信 Content-Type（安全设计 R-S3） */
+  /** 服务端二次校验魔数，不信 Content-Type（安全设计 R-S3）；视频按容器头识别 */
   private boolean magicMatches(String ext, byte[] b) {
     if (b.length < 4) return false;
-    int i = 0;
     switch (ext) {
       case "jpg", "jpeg" -> { return (b[0] & 0xff) == 0xff && (b[1] & 0xff) == 0xd8 && (b[2] & 0xff) == 0xff; }
       case "png" -> { return (b[0] & 0xff) == 0x89 && b[1] == 0x50 && b[2] == 0x4e && b[3] == 0x47; }
       case "gif" -> { return b[0] == 'G' && b[1] == 'I' && b[2] == 'F'; }
       case "webp" -> { return b.length >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
           && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P'; }
+      // MP4/M4V/MOV：4~8 字节是 ftyp 盒；WebM：EBML 魔数；Ogg：OggS
+      case "mp4", "m4v", "mov" -> { return b.length >= 8 && b[4] == 'f' && b[5] == 't' && b[6] == 'y' && b[7] == 'p'; }
+      case "webm" -> { return (b[0] & 0xff) == 0x1a && (b[1] & 0xff) == 0x45
+          && (b[2] & 0xff) == 0xdf && (b[3] & 0xff) == 0xa3; }
+      case "ogv", "ogg" -> { return b[0] == 'O' && b[1] == 'g' && b[2] == 'g' && b[3] == 'S'; }
       default -> { return false; }
     }
   }

@@ -23,11 +23,11 @@ public class GlobalExceptionHandler {
     return ResponseEntity.badRequest().body(Result.fail(ErrorCode.BAD_REQUEST, msg));
   }
 
-  /** Spring 层 multipart 超限（图片业务层会先拦 5MB，这里是主题包 20MB 的兜底） */
+  /** Spring 层 multipart 兜底超限（媒体业务层先拦 100MB，主题包超 20MB 由 ThemeService 拦 41301） */
   @ExceptionHandler(MaxUploadSizeExceededException.class)
   public ResponseEntity<Result<Void>> onTooLarge(MaxUploadSizeExceededException e) {
-    return ResponseEntity.status(ErrorCode.THEME_PACKAGE_TOO_LARGE.getHttp())
-        .body(Result.fail(ErrorCode.THEME_PACKAGE_TOO_LARGE, "上传内容超过服务器 20MB 上限"));
+    return ResponseEntity.status(ErrorCode.PAYLOAD_TOO_LARGE.getHttp())
+        .body(Result.fail(ErrorCode.PAYLOAD_TOO_LARGE, "上传内容超过服务器 100MB 上限"));
   }
 
   /** 响应体不泄露堆栈；详细堆栈只进日志 */
