@@ -17,6 +17,11 @@ spring:
     locations: classpath:db/migration
   jackson:
     time-zone: Asia/Shanghai
+  # 默认 multipart 上限仅 1MB，会把 >1MB 的封面请求兜成 500；与 UploadService.MAX(5MB) 对齐
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
