@@ -69,8 +69,21 @@ public class AdminArticleController {
     return Result.ok(articleService.transition(id, "revertDraft"));
   }
 
+  @PostMapping("/{id}/restore")
+  public Result<ArticleDetailVO> restore(@PathVariable Long id) {
+    return Result.ok(articleService.transition(id, "restore"));
+  }
+
+  /** 标记删除（软删除，进入「已删除」台账） */
   @DeleteMapping("/{id}")
   public Result<ArticleDetailVO> delete(@PathVariable Long id) {
     return Result.ok(articleService.transition(id, "deleteArticle"));
+  }
+
+  /** 彻底删除：仅限已删除台账，物理移除主表行与标签关联 */
+  @DeleteMapping("/{id}/purge")
+  public Result<Void> purge(@PathVariable Long id) {
+    articleService.purge(id);
+    return Result.ok(null);
   }
 }

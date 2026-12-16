@@ -23,6 +23,7 @@ import tech.blog.mapper.ThemeMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -97,6 +98,44 @@ public class ArticleService {
         .toList(), p.getTotal(), page, size);
   }
 
+  /** 文章台账：标题关键词 + 更新时间范围 + 状态（逗号分隔多值，草稿箱纳入历史 WITHDRAWN） */
+  public PageVO<ArticleLedgerVO> listLedger(String status, String keyword, String from, String to,
+                                            int page, int size) {
+    LambdaQueryWrapper<Article> w = new LambdaQueryWrapper<Article>()
+        .orderByDesc(Article::getUpdatedAt);
+    List<String> statuses = parseStatuses(status);
+    if (!statuses.isEmpty()) w.in(Article::getStatus, statuses);
+    if (keyword != null && !keyword.isBlank()) w.like(Article::getTitle, keyword.trim());
+    LocalDateTime fromDt = parseDateBound(from, false);
+    LocalDateTime toDt = parseDateBound(to, true);
+    if (fromDt != null) w.ge(Article::getUpdatedAt, fromDt);
+    if (toDt != null) w.le(Article::getUpdatedAt, toDt);
+    IPage<Article> p = articleMapper.selectPage(new Page<>(page, size), w);
+    return new PageVO<>(p.getRecords().stream().map(this::toLedger).toList(),
+        p.getTotal(), page, size);
+  }
+
+  private List<String> parseStatuses(String raw) {
+    if (raw == null || raw.isBlank()) return List.of();
+    List<String> out = new ArrayList<>();
+    for (String s : raw.split(",")) {
+      if (s.isBlank()) continue;
+      try { out.add(ArticleStatus.valueOf(s.trim().toUpperCase(Locale.ROOT)).name()); }
+      catch (IllegalArgumentException e) { throw new BizException(ErrorCode.BAD_REQUEST, "未知状态: " + s); }
+    }
+    return out;
+  }
+
+  private LocalDateTime parseDateBound(String s, boolean endOfDay) {
+    if (s == null || s.isBlank()) return null;
+    try {
+      LocalDate d = LocalDate.parse(s.trim());
+      return endOfDay ? d.atTime(23, 59, 59, 999_000_000) : d.atStartOfDay();
+    } catch (java.time.format.DateTimeParseException e) {
+      throw new BizException(ErrorCode.BAD_REQUEST, "日期格式应为 yyyy-MM-dd");
+    }
+  }
+
   public ArticleDetailVO detailAdmin(Long id) {
     return toDetail(require(id));
   }
@@ -160,6 +199,18 @@ public class ArticleService {
     return toDetail(a);
   }
 
+  /** 彻底删除：仅已删除状态的记录可执行，先摘除标签关联再删主表行 */
+  @Transactional
+  public void purge(Long id) {
+    Article a = require(id);
+    if (!ArticleStatus.DELETED.name().equals(a.getStatus())) {
+      throw new BizException(ErrorCode.ILLEGAL_TRANSITION, "仅已删除的文章可彻底删除");
+    }
+    articleMapper.deleteTags(id);
+    articleMapper.deleteById(id);
+    invalidateAll(a.getSlug());
+  }
+
   private void applyContent(Article a, ArticleSaveReq req) {
     a.setTitle(req.title());
     a.setSummary(req.summary() == null ? "" : req.summary());
@@ -219,6 +270,12 @@ public class ArticleService {
     return new ArticleListItemVO(a.getId(), a.getTitle(), a.getSlug(), a.getSummary(),
         a.getCoverKey(), toCategoryVO(a.getCategoryId()), toTagVOs(a.getId()),
         a.getPublishedAt(), a.getUpdatedAt());
+  }
+
+  private ArticleLedgerVO toLedger(Article a) {
+    return new ArticleLedgerVO(a.getId(), a.getTitle(), a.getSlug(), a.getStatus(),
+        a.getVersion(), toCategoryVO(a.getCategoryId()), toTagVOs(a.getId()),
+        a.getPublishedAt(), a.getCreatedAt(), a.getUpdatedAt());
   }
 
   private ArticleDetailVO toDetail(Article a) {
