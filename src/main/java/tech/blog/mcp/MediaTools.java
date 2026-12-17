@@ -62,6 +62,15 @@ public class MediaTools {
         });
     }
 
+    @McpTool(name = "upload_media_base64",
+            description = "在 MCP 会话里直接上传图片/视频：传文件内容的 base64 与文件名（含扩展名），无需公网 URL，返回 {url, objectKey}；可直接把 url 写进 Markdown 正文，或用 set_cover 设为封面。最大 10MB，类型与魔数校验同 upload_media_from_url")
+    public String uploadBase64(
+            @McpToolParam(description = "文件内容 base64 编码，可带 data:image/png;base64, 前缀", required = true) String contentBase64,
+            @McpToolParam(description = "文件名（含正确扩展名），如 cover.png", required = true) String filename) {
+        return support.call(() -> support.ok(
+                uploadService.store(support.decodeBase64(contentBase64), filename)));
+    }
+
     private static String guessName(String path) {
         String tail = path == null ? "" : path.substring(path.lastIndexOf('/') + 1);
         int dot = tail.lastIndexOf('.');

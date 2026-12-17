@@ -7,7 +7,9 @@ import org.springframework.stereotype.Component;
 import tech.blog.domain.dto.ArticleDetailVO;
 import tech.blog.domain.dto.ArticleSaveReq;
 import tech.blog.domain.dto.TagVO;
+import tech.blog.domain.dto.UploadVO;
 import tech.blog.service.ArticleService;
+import tech.blog.service.UploadService;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +18,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ArticleTools {
     private final ArticleService articleService;
+    private final UploadService uploadService;
     private final McpSupport support;
 
     @McpTool(name = "create_draft", description = "创建草稿并返回详情。必须先 list_categories 取 categoryId；封面可随后用 set_cover 设置")
@@ -56,6 +59,19 @@ public class ArticleTools {
             @McpToolParam(description = "upload_media_from_url 返回的 objectKey", required = true) String objectKey) {
         return support.call(() -> support.ok(applyPatch(id, null, null, null,
                 null, null, objectKey, null, null)));
+    }
+
+    @McpTool(name = "set_cover_from_base64",
+            description = "通过 MCP 会话直接上传封面图并一步设为文章封面：传文章 id + 图片 base64 + 文件名，返回文章详情。无需公网 URL；发布前必须用它或 set_cover 设置封面。图片最大 10MB")
+    public String setCoverFromBase64(
+            @McpToolParam(description = "文章 id", required = true) Long id,
+            @McpToolParam(description = "图片内容 base64 编码，可带 data:image/png;base64, 前缀", required = true) String imageBase64,
+            @McpToolParam(description = "图片文件名（含正确扩展名），如 cover.png", required = true) String filename) {
+        return support.call(() -> {
+            UploadVO vo = uploadService.store(support.decodeBase64(imageBase64), filename);
+            return support.ok(applyPatch(id, null, null, null,
+                    null, null, vo.objectKey(), null, null));
+        });
     }
 
     @McpTool(name = "publish_article", description = "发布草稿/历史撤回文章；需已设置封面，否则返回 42201")

@@ -23,6 +23,30 @@ spring:
     multipart:
       max-file-size: 110MB
       max-request-size: 120MB
+  # MCP Server：生产默认关闭（BLOG_MCP_ENABLED 缺省 false），开启必须同时配 BLOG_MCP_API_KEY。
+  # 与 application-local.yml 同构；local profile 覆盖这里的 enabled/credentials。
+  ai:
+    mcp:
+      server:
+        enabled: ${BLOG_MCP_ENABLED:false}
+        protocol: STREAMABLE
+        name: stacknote-mcp
+        version: 1.0.0
+        type: SYNC
+        instructions: >-
+          StackNote 博客维护与发布工具集。先用 list_categories / list_tags 了解分类与标签，
+          用 create_draft 创建草稿，patch_article 修改正文；封面图可直接用
+          set_cover_from_base64 在会话里上传并设为封面（也可 upload_media_base64 上传后 set_cover），
+          最后用 publish_article 发布。发布前必须已设置封面。
+        annotation-scanner:
+          enabled: true
+        capabilities:
+          tool: true
+          resource: false
+          prompt: false
+          completion: false
+        streamable-http:
+          mcp-endpoint: /mcp
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
@@ -35,6 +59,10 @@ blog:
     access-key: ${MINIO_ROOT_USER}
     secret-key: ${MINIO_ROOT_PASSWORD}
     bucket: blog-media
+  # 线上按需开启：enabled 与 server.enabled 共用一个开关，api-key 为空时 McpApiKeyFilter 拒绝所有 /mcp
+  mcp:
+    enabled: ${BLOG_MCP_ENABLED:false}
+    api-key: ${BLOG_MCP_API_KEY:}
 server:
   port: 8080
   tomcat:
