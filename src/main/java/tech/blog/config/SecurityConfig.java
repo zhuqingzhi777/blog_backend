@@ -16,43 +16,47 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import tech.blog.common.ErrorCode;
 import tech.blog.common.Result;
+import tech.blog.mcp.McpApiKeyFilter;
 import tech.blog.security.JwtAuthFilter;
 
 @Configuration
 @RequiredArgsConstructor
 public class SecurityConfig {
-  private final JwtAuthFilter jwtAuthFilter;
-  private final ObjectMapper mapper;
+    private final JwtAuthFilter jwtAuthFilter;
+    private final ObjectMapper mapper;
 
-  /** MCP 端点只在 local/mcp profile 放行；生产默认 denyAll，避免 /mcp 裸奔 */
-  @Value("${blog.mcp.enabled:false}") private boolean mcpEnabled;
+    @Value("${blog.mcp.enabled:false}") private boolean mcpEnabled;
+    @Value("${blog.mcp.api-key:}") private String mcpApiKey;
 
-  @Bean
-  SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-    return http
-        .csrf(AbstractHttpConfigurer::disable)
-        .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-        .authorizeHttpRequests(a -> {
-          a.requestMatchers(HttpMethod.POST, "/api/admin/login").permitAll()
-              .requestMatchers("/api/admin/**").authenticated()
-              .requestMatchers(HttpMethod.GET, "/api/**").permitAll();
-          if (mcpEnabled) a.requestMatchers("/mcp", "/mcp/**").permitAll();
-          a.anyRequest().denyAll();
-        })
-        .exceptionHandling(e -> e
-            .authenticationEntryPoint((req, res, ex) -> write(res, ErrorCode.UNAUTHORIZED))
-            .accessDeniedHandler((req, res, ex) -> write(res, ErrorCode.FORBIDDEN)))
-        .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
-        .build();
-  }
+    @Bean
+    SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        HttpSecurity secured = http
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(a -> {
+                    a.requestMatchers(HttpMethod.POST, "/api/admin/login").permitAll()
+                            .requestMatchers("/api/admin/**").authenticated()
+                            .requestMatchers(HttpMethod.GET, "/api/**").permitAll();
+                    if (mcpEnabled) a.requestMatchers("/mcp", "/mcp/**").permitAll();
+                    a.anyRequest().denyAll();
+                })
+                .exceptionHandling(e -> e
+                        .authenticationEntryPoint((req, res, ex) -> write(res, ErrorCode.UNAUTHORIZED))
+                        .accessDeniedHandler((req, res, ex) -> write(res, ErrorCode.FORBIDDEN)))
+                .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+        if (mcpEnabled) {
+            secured.addFilterBefore(new McpApiKeyFilter(mcpApiKey), UsernamePasswordAuthenticationFilter.class);
+        }
+        return secured.build();
+    }
 
-  private void write(jakarta.servlet.http.HttpServletResponse res, ErrorCode code) throws java.io.IOException {
-    res.setStatus(code.getHttp());
-    res.setContentType(MediaType.APPLICATION_JSON_VALUE);
-    res.setCharacterEncoding("UTF-8");
-    res.getWriter().write(mapper.writeValueAsString(Result.fail(code, code.name())));
-  }
+    private void write(jakarta.servlet.http.HttpServletResponse res, ErrorCode code) throws java.io.IOException {
+        res.setStatus(code.getHttp());
+        res.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        res.setCharacterEncoding("UTF-8");
+        res.getWriter().write(mapper.writeValueAsString(Result.fail(code, code.name())));
+    }
 
-  @Bean
-  PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
+    @Bean
+    PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
 }
