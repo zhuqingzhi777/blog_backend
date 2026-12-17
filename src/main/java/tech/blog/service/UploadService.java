@@ -13,6 +13,7 @@ import tech.blog.common.BizException;
 import tech.blog.common.ErrorCode;
 import tech.blog.domain.dto.UploadVO;
 
+import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.time.LocalDate;
 import java.util.Map;
@@ -39,16 +40,33 @@ public class UploadService {
   /** bucket 存在性与公开读策略只需初始化一次，避免每次上传多两次 MinIO 往返 */
   private volatile boolean bucketReady = false;
 
+  /** 函数式流源：MultipartFile 流式读取与 byte[] 内存读取共用同一套校验/写入逻辑 */
+  @FunctionalInterface
+  private interface StreamSource { InputStream open() throws java.io.IOException; }
+
   public UploadVO store(MultipartFile file) {
     if (file.isEmpty() || file.getSize() > MAX) {
       throw new BizException(ErrorCode.PAYLOAD_TOO_LARGE, "文件不得超过 100MB");
     }
     String original = file.getOriginalFilename() == null ? "" : file.getOriginalFilename();
+    return store(file::getInputStream, file.getSize(), original);
+  }
+
+  /** MCP 工具等内部调用方：直接给字节，无需伪造 MultipartFile，复用同一套魔数/大小/类型校验 */
+  public UploadVO store(byte[] bytes, String filename) {
+    if (bytes == null || bytes.length == 0 || bytes.length > MAX) {
+      throw new BizException(ErrorCode.PAYLOAD_TOO_LARGE, "文件不得超过 100MB");
+    }
+    return store(() -> new ByteArrayInputStream(bytes), bytes.length,
+        filename == null || filename.isBlank() ? "" : filename);
+  }
+
+  private UploadVO store(StreamSource source, long size, String original) {
     String ext = original.contains(".") ? original.substring(original.lastIndexOf('.') + 1).toLowerCase() : "";
     if (!ALLOWED.containsKey(ext)) throw new BizException(ErrorCode.BAD_REQUEST, "不支持的图片或视频类型");
 
     String contentType = ALLOWED.get(ext);
-    try (InputStream probe = file.getInputStream()) {
+    try (InputStream probe = source.open()) {
       if (!magicMatches(ext, probe.readNBytes(12))) {
         throw new BizException(ErrorCode.BAD_REQUEST, "文件内容与扩展名不符");
       }
@@ -63,9 +81,9 @@ public class UploadService {
 
     try {
       ensureBucket();
-      try (InputStream in = file.getInputStream()) {
+      try (InputStream in = source.open()) {
         minio.putObject(PutObjectArgs.builder()
-            .bucket(bucket).object(key).stream(in, file.getSize(), -1)
+            .bucket(bucket).object(key).stream(in, size, -1)
             .contentType(contentType).build());
       }
     } catch (Exception e) {

@@ -2,6 +2,7 @@ package tech.blog.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -23,16 +24,21 @@ public class SecurityConfig {
   private final JwtAuthFilter jwtAuthFilter;
   private final ObjectMapper mapper;
 
+  /** MCP 端点只在 local/mcp profile 放行；生产默认 denyAll，避免 /mcp 裸奔 */
+  @Value("${blog.mcp.enabled:false}") private boolean mcpEnabled;
+
   @Bean
   SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
     return http
         .csrf(AbstractHttpConfigurer::disable)
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-        .authorizeHttpRequests(a -> a
-            .requestMatchers(HttpMethod.POST, "/api/admin/login").permitAll()
-            .requestMatchers("/api/admin/**").authenticated()
-            .requestMatchers(HttpMethod.GET, "/api/**").permitAll()
-            .anyRequest().denyAll())
+        .authorizeHttpRequests(a -> {
+          a.requestMatchers(HttpMethod.POST, "/api/admin/login").permitAll()
+              .requestMatchers("/api/admin/**").authenticated()
+              .requestMatchers(HttpMethod.GET, "/api/**").permitAll();
+          if (mcpEnabled) a.requestMatchers("/mcp", "/mcp/**").permitAll();
+          a.anyRequest().denyAll();
+        })
         .exceptionHandling(e -> e
             .authenticationEntryPoint((req, res, ex) -> write(res, ErrorCode.UNAUTHORIZED))
             .accessDeniedHandler((req, res, ex) -> write(res, ErrorCode.FORBIDDEN)))
