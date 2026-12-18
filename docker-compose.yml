@@ -28,8 +28,10 @@ services:
       timeout: 3s
       retries: 5
   minio:
-    # daocloud 加速站对 minio/minio 返回 403，改用华为云 SWR 搬运地址并按 digest 固定
-    image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/minio/minio@sha256:40aedd240d410e335941e74dee2c11d64b84c3e131d4db835ad71ad192655232
+    # daocloud 加速站对 minio/minio 返回 403，改用华为云 SWR 搬运地址。
+    # 2026-12-18 升级到 RELEASE.2025-09-07T16-13-09Z：本地 MinIO 同版本，
+    # 使本地 typora 桶的 XL2 xl.meta(version 3) 原生对象目录可原样迁移（旧版报 Unknown xl meta version 3）。
+    image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
